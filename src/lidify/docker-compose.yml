@@ -1,0 +1,203 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Lidify 0.2.13 finds new music
+    # artists similar to the artists
+    # already in your Lidarr library
+    # and can add the ones you pick
+    # back to Lidarr, packaged
+    # unmodified from the upstream
+    # author's Docker Hub image
+    # thewicklowwolf/lidify:0.2.13,
+    # version-pinned for amd64 and
+    # arm64 (verified from the Docker
+    # Hub API), not latest. One
+    # container; no external database
+    # is needed, but a Lidarr server
+    # you run yourself is required
+    # for recommendations: without it
+    # the page opens and settings can
+    # be edited, yet no artist list
+    # or recommendation can load
+    # (verified live with no Lidarr
+    # and no API keys).
+    # Licence: MIT (upstream LICENSE
+    # bundled verbatim as
+    # upstream-LICENSE.txt); Lidify
+    # is a project of TheWicklowWolf.
+    # Spotify mode is not the default
+    # here: upstream notes that
+    # Spotify API changes in November
+    # 2024 prevent its use in this
+    # app, so the seeded settings
+    # below select the free
+    # ListenBrainz mode instead.
+    image: thewicklowwolf/lidify:0.2.13
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # One mount inside the single app
+    # data folder: config/ holds
+    # settings_config.json only.
+    # Privacy: that file can hold
+    # your Lidarr API key, a
+    # ListenBrainz user token and,
+    # if you switch modes by editing
+    # the file, Last.fm or Spotify
+    # credentials, so the entrypoint
+    # below keeps it mode 600.
+    # Deleting the app data folder
+    # deletes the settings and every
+    # stored key with it. Back the
+    # folder up privately and never
+    # share that file. The music root
+    # folder path in the settings is
+    # a path as seen by your Lidarr
+    # server; this container does
+    # not mount or read your music
+    # files.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/config:/lidify/config
+    # Web UI: http://<NAS>:18669/
+    # (5000 inside the container).
+    # No other port is published.
+    # WARNING, verified live:
+    # Lidify has NO authentication
+    # at all. Anyone who can open
+    # this page can read and change
+    # the Lidarr address and API key
+    # and Spotify credentials shown
+    # in Settings, start a search
+    # and add artists to your
+    # Lidarr library. There is no
+    # account to create and no
+    # password to set, and no fixed
+    # default credential exists.
+    # Keep port 18669 on your
+    # trusted LAN only: never
+    # publish it to the internet,
+    # never port-forward it, and do
+    # not enter API keys unless
+    # everyone on that LAN is
+    # trusted.
+    ports:
+      - "18669:5000"
+    # No secret is written in this
+    # file. Settings entered in the
+    # web UI apply until the app
+    # restarts; to keep them, edit
+    # config/settings_config.json in
+    # the app data folder (Lidarr
+    # address and API key, mode,
+    # ListenBrainz token, or Last.fm
+    # key and secret with mode
+    # LastFM) and restart the app.
+    # A ListenBrainz user token is
+    # recommended by upstream for
+    # full metadata and popularity
+    # data. auto_start is seeded
+    # false, so nothing is searched
+    # or sent until you act.
+    # Third-party API disclosure:
+    # when you load artists or add
+    # one, the Lidarr address and
+    # API key you configured are
+    # used against your own Lidarr
+    # server. In the seeded
+    # ListenBrainz mode, artist
+    # names and MusicBrainz IDs from
+    # your Lidarr library are sent
+    # to ListenBrainz
+    # (api.listenbrainz.org and the
+    # experimental
+    # labs.api.listenbrainz.org
+    # similar-artists service),
+    # with your user token if you
+    # set one; artist images come
+    # from Deezer, previews may query
+    # Wikidata and Wikipedia, and
+    # adding an artist may search
+    # MusicBrainz by name. If you
+    # switch the mode in the
+    # settings file, Last.fm or
+    # Spotify receive the artist
+    # names and the credentials you
+    # entered instead. Your browser
+    # also loads Bootstrap, Font
+    # Awesome, Socket.IO and
+    # DOMPurify libraries from the
+    # jsDelivr and cdnjs CDNs.
+    # There is no telemetry or
+    # analytics in this package.
+    environment:
+      - PUID=1000
+      - PGID=1000
+    # user: "0:0" is DELIBERATE and
+    # only for startup: the wrapper
+    # below seeds the settings file
+    # and tightens its permissions,
+    # and the upstream entrypoint
+    # must start as root to give the
+    # app folders to the app user
+    # (uid 1000) before it drops
+    # privileges with su-exec and
+    # runs Lidify itself as
+    # 1000:1000, not root (upstream
+    # entrypoint verified). No
+    # privileged mode, no extra
+    # capabilities and no docker
+    # socket are needed.
+    user: "0:0"
+    # Wrapper: on first start seed
+    # config/settings_config.json
+    # with ListenBrainz mode, a
+    # same-NAS Lidarr placeholder
+    # address (http://127.0.0.1:8686,
+    # replacing upstream's example
+    # LAN address so no stranger's
+    # server is ever contacted),
+    # empty keys and auto_start
+    # false, keep the file mode 600,
+    # then exec the image's own
+    # entrypoint unchanged. An
+    # existing settings file is
+    # never overwritten. Verified
+    # live: first start opened the
+    # UI with no keys, the seeded
+    # file was completed in place at
+    # mode 600, and settings
+    # survived a container recreate
+    # without appearing in the log.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        mkdir -p /lidify/config
+        if [ ! -f /lidify/config/settings_config.json ]; then
+          printf '%s\n' '{"lidarr_address": "http://127.0.0.1:8686", "lidarr_api_key": "", "root_folder_path": "/data/media/music/", "spotify_client_id": "", "spotify_client_secret": "", "last_fm_api_key": "", "last_fm_api_secret": "", "listenbrainz_token": "", "mode": "ListenBrainz", "auto_start": false, "app_name": "Lidify", "app_rev": "0.2.13", "app_url": "https://github.com/TheWicklowWolf/Lidify"}' > /lidify/config/settings_config.json
+        fi
+        chmod 600 /lidify/config/settings_config.json
+        exec ./thewicklowwolf-init.sh
+    # Healthcheck: python3 is in the
+    # image; it requests the web UI
+    # on 127.0.0.1 inside the
+    # container and requires status
+    # 200 (verified live from the
+    # host against the running
+    # container, because exec into
+    # the test container is not
+    # available on the test stack;
+    # there is no dedicated health
+    # endpoint, /health is 404).
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; raise SystemExit(0 if urllib.request.urlopen('http://127.0.0.1:5000/', timeout=5).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18669
+    protocol: http
