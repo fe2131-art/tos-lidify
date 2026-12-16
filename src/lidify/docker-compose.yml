@@ -84,14 +84,14 @@ services:
       - "18669:5000"
     # No secret is written in this
     # file. Settings entered in the
-    # web UI apply until the app
-    # restarts; to keep them, edit
-    # config/settings_config.json in
-    # the app data folder (Lidarr
-    # address and API key, mode,
-    # ListenBrainz token, or Last.fm
-    # key and secret with mode
-    # LastFM) and restart the app.
+    # web UI (Lidarr address and API
+    # key, root folder path, Spotify
+    # credentials) are saved to
+    # config/settings_config.json and
+    # survive restart. To switch mode
+    # or set a ListenBrainz token or
+    # a Last.fm key and secret, edit
+    # that file and restart the app.
     # A ListenBrainz user token is
     # recommended by upstream for
     # full metadata and popularity
@@ -132,22 +132,15 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
-    # user: "0:0" is DELIBERATE and
-    # only for startup: the wrapper
-    # below seeds the settings file
-    # and tightens its permissions,
-    # and the upstream entrypoint
-    # must start as root to give the
-    # app folders to the app user
-    # (uid 1000) before it drops
-    # privileges with su-exec and
-    # runs Lidify itself as
-    # 1000:1000, not root (upstream
-    # entrypoint verified). No
-    # privileged mode, no extra
-    # capabilities and no docker
-    # socket are needed.
-    user: "0:0"
+    # Non-root: the container runs as uid 1000. The wrapper
+    # below seeds the settings file and tightens its
+    # permissions, and the upstream entrypoint drops to the
+    # app user (uid 1000) with su-exec and runs Lidify
+    # itself as 1000:1000 (upstream entrypoint verified; it
+    # has no set -e, so its chown of already owned paths is
+    # a no-op). No privileged mode, no extra capabilities
+    # and no docker socket are needed.
+    user: "1000:1000"
     # Wrapper: on first start seed
     # config/settings_config.json
     # with ListenBrainz mode, a
